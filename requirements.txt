@@ -1,0 +1,12 @@
+# Streamlit 云端部署使用；torch 选 CPU 版，体积小得多
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.16.0+cpu
+laya==0.6.0
+transformers==5.27.1
+safetensors==0.8.0
+huggingface_hub==2.8.0
+pandas==3.1.2
+openpyxl==3.1.5
+streamlit==1.68.0
+openai==3.74.1
+anthropic==2.23.0

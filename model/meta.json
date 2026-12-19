@@ -1,0 +1,10 @@
+{
+  "base_model": "convaiinnovations/laya-multilingual",
+  "base_revision": "d271d5625fc09acfb6e28398584275fdbec9134f",
+  "max_len": 512,
+  "head_max_len": 256,
+  "train_size": 58,
+  "test_size": 19,
+  "test_accuracy": 0.8421052631578947,
+  "is_demo": true
+}
