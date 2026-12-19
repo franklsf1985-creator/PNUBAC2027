@@ -1,10 +1,33 @@
-"""登录页。账户默认填好，密码从 Streamlit 的 Secrets 读取，不写在代码里。"""
+"""登录页和界面语言。账户默认填好，密码从 Streamlit 的 Secrets 读取，不写在代码里。"""
 import hmac
 import time
 
 import streamlit as st
 
+from i18n import DEFAULT_LANGUAGE, LANGUAGES, translate
+
 USERNAME = "admin"
+
+
+def t(key, **values):
+    """返回当前界面语言的文字。"""
+    return translate(st.session_state.ui_language, key, **values)
+
+
+def _change_language():
+    st.session_state.ui_language = st.session_state.language_choice
+    st.session_state.error = None
+
+
+def language_picker():
+    """语言选择按钮，登录页和登录后的顶栏都使用它。"""
+    st.session_state.setdefault("language_choice", st.session_state.ui_language)
+    st.segmented_control(t("language"), list(LANGUAGES), format_func=LANGUAGES.get, key="language_choice",
+                         required=True, label_visibility="collapsed", on_change=_change_language)
+
+
+def show_logo(**options):
+    st.html(f'<div class="brand">{t("app_name")}</div>', **options)   # 图标在 style.css 里
 
 
 def _saved_password():
@@ -18,23 +41,34 @@ def require_login():
     """没有登录时只显示登录页，登录成功后才继续运行后面的内容。"""
     if st.session_state.get("logged_in"):
         return
-    _, center, _ = st.columns([1, 3, 1])
-    with center:
-        st.title("AI 评论检测")
-        st.caption("判断商品评论是否由 AI 生成，支持中文、英文和韩文。")
+    _, center, _ = st.columns([1, 2.2, 1])
+    with center, st.container(key="login_card"):
+        language_picker()
+        show_logo()
+        st.caption(t("login_intro"))
         password = _saved_password()
         if not password:
-            st.error("还没有设置登录密码。请按安装说明文档，在 secrets.toml 或 Streamlit 的 Secrets 里填写。")
+            st.error(t("no_password"))
             st.stop()
         with st.form("login"):
-            user = st.text_input("账户", value=USERNAME)
-            typed = st.text_input("密码", type="password")
-            submitted = st.form_submit_button("登录", type="primary", width="stretch")
+            user = st.text_input(t("account"), value=USERNAME, key="login_account")
+            typed = st.text_input(t("password"), type="password", key="login_password")
+            submitted = st.form_submit_button(t("log_in"), type="primary", width="stretch")
         if submitted:
             ok = user.strip() == USERNAME and hmac.compare_digest(typed.encode(), password.encode())
             if ok:
                 st.session_state.logged_in = True
                 st.rerun()
             time.sleep(1)  # 减慢反复猜密码的速度
-            st.error("账户或密码不正确")
+            st.error(t("login_failed"))
     st.stop()
+
+
+def log_out():
+    """清除所有记录，但保留界面语言。"""
+    language = st.session_state.ui_language
+    st.session_state.clear()
+    st.session_state.ui_language = language
+
+
+st.session_state.setdefault("ui_language", DEFAULT_LANGUAGE)

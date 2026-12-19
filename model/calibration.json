@@ -1,8 +1,10 @@
 {
   "temperature": [
-    0.5,
+    2.502953052520752,
     1.0,
     1.0
   ],
-  "temperature_by_options": {}
+  "temperature_by_options": {
+    "choice:2": 2.502953052520752
+  }
 }

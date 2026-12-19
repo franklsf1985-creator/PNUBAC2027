@@ -1,6 +1,9 @@
-# Streamlit 云端部署使用；torch 选 CPU 版，体积小得多
---extra-index-url https://download.pytorch.org/whl/cpu
-torch==2.16.0+cpu
+# 网页需要的依赖包，自己的电脑和 Streamlit 云端都用这一份
+# Streamlit 云端是没有显卡的 Linux，指定安装 CPU 版 PyTorch；默认版本会附带几个 GB 的显卡程序，免费空间放不下
+torch @ https://download.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and python_version == "3.12"
+torch @ https://download.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp313-cp313-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and python_version == "3.13"
+torch @ https://download.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp314-cp314-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and python_version == "3.14"
+torch==2.16.0 ; sys_platform != "linux"
 laya==0.6.0
 transformers==5.27.1
 safetensors==0.8.0

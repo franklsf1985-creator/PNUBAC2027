@@ -3,8 +3,28 @@
   "base_revision": "d271d5625fc09acfb6e28398584275fdbec9134f",
   "max_len": 512,
   "head_max_len": 256,
-  "train_size": 58,
-  "test_size": 19,
-  "test_accuracy": 0.8421052631578947,
-  "is_demo": true
+  "layers": 12,
+  "question_tokens": 22,
+  "min_length": 20,
+  "train_size": 17758,
+  "test_size": 3552,
+  "is_demo": false,
+  "cutoff": 0.79,
+  "test_accuracy": 0.9315878378378378,
+  "human_accuracy": 0.9634009009009009,
+  "ai_accuracy": 0.8997747747747747,
+  "by_language": {
+    "en": [
+      1634,
+      0.9351285189718482
+    ],
+    "ko": [
+      600,
+      0.98
+    ],
+    "zh": [
+      1318,
+      0.9051593323216995
+    ]
+  }
 }

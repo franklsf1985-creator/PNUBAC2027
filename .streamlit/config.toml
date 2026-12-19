@@ -1,5 +1,17 @@
 [server]
 maxUploadSize = 5
 
+[client]
+toolbarMode = "minimal"
+
 [theme]
-primaryColor = "#2563eb"
+base = "light"
+primaryColor = "#1f5eff"
+backgroundColor = "#f6f8fc"
+secondaryBackgroundColor = "#eaf0fa"
+textColor = "#0b1b33"
+borderColor = "#d5dfee"
+showWidgetBorder = true
+baseRadius = "12px"
+buttonRadius = "10px"
+font = "'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Malgun Gothic', sans-serif"

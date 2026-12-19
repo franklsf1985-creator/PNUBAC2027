@@ -6,10 +6,6 @@ from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-PROB_COL = "AI生成概率"
-VERDICT_COL = "检测结论"
-REASON_COL = "判断依据（大模型）"
-
 _REVIEW_HINTS = ("评论", "评价", "内容", "review", "comment", "text", "리뷰", "후기", "내용", "댓글")
 
 
@@ -34,13 +30,13 @@ def guess_review_column(df):
     return max(df.columns, key=lambda c: _mean_length(df[c]))
 
 
-def to_excel_bytes(df):
-    """把结果表保存成 Excel，返回可供下载的字节。"""
+def to_excel_bytes(df, percent_column=None):
+    """把表格保存成 Excel，返回可供下载的字节。percent_column 这一列显示为百分数。"""
     df = df.map(lambda v: ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v)
     buffer = BytesIO()
     with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-        df.to_excel(writer, index=False, sheet_name="检测结果")
-        sheet = writer.sheets["检测结果"]
+        df.to_excel(writer, index=False, sheet_name="Sheet1")
+        sheet = writer.sheets["Sheet1"]
         sheet.freeze_panes = "A2"
         for i, col in enumerate(df.columns, start=1):
             letter = get_column_letter(i)
@@ -51,7 +47,7 @@ def to_excel_bytes(df):
             sheet.column_dimensions[letter].width = min(max(width, 12), 60)
             for cell in cells:
                 cell.alignment = Alignment(wrap_text=True, vertical="top")
-                if col == PROB_COL:
+                if col == percent_column:
                     cell.number_format = "0.00%"
                 elif cell.data_type == "f":  # 以 = 开头的评论按普通文字保存，不当成公式执行
                     cell.data_type = "s"
