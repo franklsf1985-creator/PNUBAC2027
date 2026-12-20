@@ -1,7 +1,7 @@
 {
   "base_model": "convaiinnovations/laya-multilingual",
   "base_revision": "d271d5625fc09acfb6e28398584275fdbec9134f",
-  "max_len": 512,
+  "max_len": 1024,
   "head_max_len": 256,
   "layers": 12,
   "question_tokens": 22,

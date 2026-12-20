@@ -10,11 +10,12 @@ import streamlit as st
 
 from excel_io import guess_review_column, read_excel, to_excel_bytes
 from i18n import DEFAULT_LANGUAGE
-from llm_explain import PROVIDERS, KeyOrModelError, LLMClient
+from llm_explain import PROVIDERS, LLMClient, LLMError
 from login import language_picker, log_out, require_login, show_logo, t
 from text_rules import LIMITS, check_review, detect_language, is_unsure
 
 MODEL_DIR = Path(__file__).parent / "model"
+TEMPLATE = Path(__file__).parent / "review_template.xlsx"   # 提供下载的 Excel 模板
 MAX_ROWS = 100  # 一个 Excel 最多检测多少条评论
 EXAMPLES = {   # 首页的示例，点击后填进输入框
     "English": "This phone case offers excellent protection and a sleek, modern design. The buttons are responsive, "
@@ -29,6 +30,9 @@ state.setdefault("history", [])      # 已完成的检测，按时间顺序
 state.setdefault("pending", None)    # 刚提交、等待检测的内容
 state.setdefault("error", None)
 state.setdefault("upload_id", 0)     # 加 1 就会清空上传框
+state.setdefault("scrolls", 0)       # 页面自动滚动过几次，见 scroll_to_latest
+state.setdefault("has_new", False)   # 刚得到新的结果，显示完页面后滚动到它的位置
+waiting_for_translation = []         # 这次显示页面时，还需要翻译的检测结果和显示进度的位置
 
 st.set_page_config(page_title=t("app_name"), page_icon="🔍")
 st.html(Path(__file__).parent / "style.css")
@@ -47,12 +51,12 @@ def limit_text():
 
 
 def is_ai(prob):
-    """AI 概率达到训练时选定的判断标准（cutoff），才算疑似 AI 生成。"""
+    """AI 概率达到训练时选定的判断标准（cutoff），就判定为AI生成或AI辅助。"""
     return prob >= load_detector().cutoff
 
 
 def verdict(prob):
-    return t("likely_ai") if is_ai(prob) else t("likely_human")
+    return t("judged_ai") if is_ai(prob) else t("judged_human")
 
 
 def is_short(check):
@@ -68,6 +72,15 @@ def excel_verdict(prob, check):
 
 def cutoff_note():
     return t("cutoff_note", cutoff=f"{load_detector().cutoff:.0%}")
+
+
+def join_sentences(*sentences):
+    """把几句话连成一段，中文的句子之间不加空格。"""
+    return ("" if state.ui_language == "zh" else " ").join(s for s in sentences if s)
+
+
+def error_text(error):
+    return t(error.key, **error.values)
 
 
 # ---------------------------------------------------------------- 提交与检测
@@ -89,10 +102,34 @@ def submit_excel(name, df, column):
     state.provider = None
 
 
+def start_over():
+    """回到刚登录后的页面：清空记录和输入的内容，保留登录状态和界面语言。"""
+    state.update(history=[], pending=None, error=None, review_text="", mode="text", provider=None)
+    state.upload_id += 1
+
+
+def scroll_to_latest():
+    """把页面滚动到最新的一次检测，避免它被底部的输入区挡住。"""
+    state.scrolls += 1   # 每次的内容不同，浏览器才会再运行一次这段代码
+    st.html(f"""<script>/* {state.scrolls} */
+        setTimeout(() => [...document.querySelectorAll('[class*="st-key-sent_"]')].at(-1)
+            ?.scrollIntoView({{behavior: "smooth", block: "start"}}), 200);</script>""", unsafe_allow_javascript=True)
+
+
+def no_reasons_yet():
+    """检测结果里和大模型有关的几项，生成依据以后再填写。"""
+    return {
+        "llm": None,            # 生成依据时使用的大模型和 Key
+        "reasons": {},          # 判断依据，{语言: {行号: 文字}}，单条评论的行号是 0
+        "failed": {},           # 没有生成依据的行，{行号: 错误}
+        "not_translated": {},   # 没有翻译成功的语言，{语言: 错误}
+    }
+
+
 def detect_text(job):
     with st.spinner(t("checking")):
         prob = load_detector().predict([job["text"]])[0]
-    return {**job, "prob": prob, "reason": None}
+    return {**job, "prob": prob, **no_reasons_yet()}
 
 
 def detect_excel(job):
@@ -105,7 +142,7 @@ def detect_excel(job):
         on_progress=lambda done, total: bar.progress(done / total, t("checking_n", done=done, total=total)),
     )
     bar.empty()
-    return {**job, "texts": texts, "probs": dict(zip(rows, probs)), "reasons": {}, "failed": {}}
+    return {**job, "texts": texts, "probs": dict(zip(rows, probs)), **no_reasons_yet()}
 
 
 def result_table(entry):
@@ -117,8 +154,9 @@ def result_table(entry):
         excel_verdict(entry["probs"][i], checks[i]) if i in entry["probs"]
         else t("not_checked_why", why=checks[i]["message"]) for i in rows]
     if entry["reasons"] or entry["failed"]:
+        reasons = reasons_to_show(entry)
         df[t("col_reason")] = [
-            entry["reasons"].get(i) or (t("reason_failed", why=entry["failed"][i]) if i in entry["failed"] else "")
+            reasons.get(i) or (t("reason_failed", why=error_text(entry["failed"][i])) if i in entry["failed"] else "")
             for i in rows]
     else:
         df = df.drop(columns=t("col_reason"), errors="ignore")
@@ -138,12 +176,12 @@ def show_entry(entry, index):
     if "prob" in entry or "probs" in entry:
         with st.container(key=f"result_{index}"):
             if entry["kind"] == "text":
-                show_text_result(entry)
+                show_text_result(entry, index)
             else:
                 show_excel_result(entry, index)
 
 
-def show_text_result(entry):
+def show_text_result(entry, index):
     prob, check, cutoff = entry["prob"], check_review(entry["text"]), load_detector().cutoff
     notes = [t(f"size_{check['lang']}", n=check["length"]), cutoff_note()]
     if is_unsure(prob, cutoff):
@@ -152,27 +190,32 @@ def show_text_result(entry):
         notes.append(t("short_review"))
     st.html(f"""
         <div class="verdict-top">
-          <div><div class="verdict-label">{t("ai_probability")}</div><div class="verdict-number">{prob:.2%}</div></div>
-          <div class="tag {'ai' if is_ai(prob) else 'human'}">{verdict(prob)}</div>
+          <span class="verdict-label">{t("ai_probability")}</span>
+          <span class="verdict-number">{prob:.2%}</span>
+          <span class="tag {'ai' if is_ai(prob) else 'human'}">{verdict(prob)}</span>
         </div>
-        <div class="scale" role="img" aria-label="{t("ai_probability")} {prob:.2%}"
-             style="background:linear-gradient(90deg, var(--human), #e6eaf0 {cutoff:.0%}, var(--ai))">
-          <b style="left:{cutoff:.0%}"></b><i style="left:{prob:.2%}"></i></div>
-        <div class="scale-ends"><span>{t("scale_human")}</span><span>{t("scale_ai")}</span></div>
-        <div class="verdict-note">{"<br>".join(notes)}</div>""")
-    if entry["reason"]:
+        <div class="scale-row">
+          <span>{t("scale_human")}</span>
+          <div class="scale" role="img" aria-label="{t("ai_probability")} {prob:.2%}"
+               style="background:linear-gradient(90deg, var(--human), #e6eaf0 {cutoff:.0%}, var(--ai))">
+            <b style="left:{cutoff:.0%}"></b><i style="left:{prob:.2%}"></i></div>
+          <span>{t("scale_ai")}</span>
+        </div>
+        <div class="verdict-note">{" · ".join(notes)}</div>""")
+    if entry["reasons"]:
         st.divider()
-        st.markdown(f"**{t('reason_title', name=entry['reason_by'])}**")
-        st.markdown(entry["reason"])
+        st.markdown(f"**{t('reason_title', name=entry['llm']['provider'])}**")
+        show_translation_status(entry, index)
+        st.markdown(reasons_to_show(entry)[0])
 
 
 def show_excel_result(entry, index):
     probs = list(entry["probs"].values())
     ai = sum(is_ai(p) for p in probs)
     skipped = len(entry["df"]) - len(probs)
-    stats = {"checked": len(probs), "likely_ai": ai, "likely_human": len(probs) - ai, "not_checked": skipped}
+    stats = {"checked": len(probs), "judged_ai": ai, "judged_human": len(probs) - ai, "not_checked": skipped}
     st.html('<div class="stats">' + "".join(f"<div><span>{t(k)}</span><b>{v}</b></div>" for k, v in stats.items()) + "</div>")
-    st.caption(cutoff_note() + (" " + t("skipped_note", column=t("col_verdict")) if skipped else ""))
+    st.caption(join_sentences(cutoff_note(), t("skipped_note", column=t("col_verdict")) if skipped else ""))
 
     df, prob_col = result_table(entry), t("col_probability")
     # 网页上只预览关键的几列，下载的 Excel 保留全部原始列
@@ -181,11 +224,64 @@ def show_excel_result(entry, index):
     st.dataframe(df, hide_index=True, column_order=shown, column_config={
         entry["column"]: st.column_config.Column(width=80 if on_phone else "medium"),
         prob_col: st.column_config.ProgressColumn(format="percent", min_value=0, max_value=1, width=110 if on_phone else None)})
+    show_translation_status(entry, index)
     if entry["failed"]:
-        st.warning(t("failed_note", n=len(entry["failed"]), why=next(iter(entry["failed"].values()))))
+        st.warning(t("failed_note", n=len(entry["failed"]), why=error_text(next(iter(entry["failed"].values())))))
     st.download_button(t("download_reasons" if entry["reasons"] else "download"), to_excel_bytes(df, prob_col),
                        t("result_file", name=Path(entry["name"]).stem),
                        key=f"download_{index}", icon=":material/download:", on_click="ignore")
+
+
+# ---------------------------------------------------------------- 大模型的判断依据
+
+def untranslated(entry):
+    """还没有当前界面语言版本的依据：{行号: 其他语言的文字}，有几种语言时使用最早生成的。"""
+    done = entry["reasons"].get(state.ui_language, {})
+    return {row: text for texts in reversed(entry["reasons"].values()) for row, text in texts.items() if row not in done}
+
+
+def reasons_to_show(entry):
+    """{行号: 依据}。优先显示当前界面语言的版本，翻译完成之前先显示原来的语言。"""
+    return {**untranslated(entry), **entry["reasons"].get(state.ui_language, {})}
+
+
+def show_translation_status(entry, index):
+    """切换界面语言后，在依据旁边显示翻译进度；没有翻译成功时说明原因，并可以重试。"""
+    if not untranslated(entry):
+        return
+    error = entry["not_translated"].get(state.ui_language)
+    if error:
+        st.warning(t("not_translated", why=error_text(error)))
+        st.button(t("translate_again"), key=f"translate_{index}", on_click=entry["not_translated"].clear)
+    else:
+        waiting_for_translation.append((entry, st.empty()))
+
+
+def translate_reasons():
+    """把依据翻译成当前界面语言，使用生成依据时的大模型和 Key。每种语言只翻译一次，以后切换回来直接显示。"""
+    for entry, place in waiting_for_translation:
+        missing, language = untranslated(entry), state.ui_language
+        reviews = entry.get("texts") or [entry["text"]]
+        client = LLMClient(**entry["llm"], ui_language=language, cutoff=load_detector().cutoff)
+        try:
+            with place.container():
+                with st.spinner(t("translating", name=entry["llm"]["provider"])):
+                    show_progress = progress_bar("translating_n", len(missing)) if len(missing) > 1 else None
+                    translated, errors = client.translate_many(
+                        [(reviews[row], reason) for row, reason in missing.items()], show_progress)
+                    entry["reasons"].setdefault(language, {}).update(
+                        {row: text for row, text in zip(missing, translated) if text})
+                    entry["not_translated"].update({language: error for error in errors.values()})
+        except LLMError as error:
+            entry["not_translated"][language] = error
+    if waiting_for_translation:
+        st.rerun()
+
+
+def progress_bar(text, total):
+    """显示进度条，返回更新进度的函数。"""
+    bar = st.progress(0.0, t(text, done=0, total=total))
+    return lambda done, total: bar.progress(done / total, t(text, done=done, total=total))
 
 
 def show_llm_panel(entry):
@@ -196,7 +292,7 @@ def show_llm_panel(entry):
     with st.container(key="llm_panel"):
         question = "ask_excel" if not is_text else "ask_ai" if is_ai(entry["prob"]) else "ask_human"
         st.markdown(f"**{t(question)}**")
-        st.caption(t("llm_hint") + ("" if is_text else " " + t("llm_hint_excel")))
+        st.caption(join_sentences(t("llm_hint"), "" if is_text else t("llm_hint_excel")))
         provider = st.pills(t("choose_llm"), list(PROVIDERS), key="provider", label_visibility="collapsed")
         if not provider:
             return
@@ -212,38 +308,39 @@ def show_llm_panel(entry):
         if not is_text and entry["failed"]:
             label = t("retry_failed", n=len(entry["failed"]))
         else:
-            label = t("explain_again" if entry["reason" if is_text else "reasons"] else "explain")
+            label = t("explain_again" if entry["reasons"] else "explain")
         if not st.button(label, type="primary", disabled=not model):
             return
         if not api_key:
             st.error(t("key_missing"))
             return
+        llm = {"provider": provider, "api_key": api_key, "model": model, "site": site}
         try:
-            client = LLMClient(provider, api_key, model, site, state.ui_language, load_detector().cutoff)
+            client = LLMClient(**llm, ui_language=state.ui_language, cutoff=load_detector().cutoff)
             if is_text:
                 with st.spinner(t("analyzing", name=provider)):
-                    entry["reason"] = client.explain(entry["text"], entry["prob"])
-                entry["reason_by"] = provider
+                    entry["reasons"] = {state.ui_language: {0: client.explain(entry["text"], entry["prob"])}}
             else:
                 explain_excel(client, entry)
-        except (KeyOrModelError, RuntimeError) as e:
-            st.error(str(e))
+        except LLMError as error:
+            st.error(error_text(error))
             return
+        entry["llm"], entry["not_translated"] = llm, {}   # 切换界面语言时，用同一个大模型翻译依据
+        state.has_new = True
     st.rerun()
 
 
 def explain_excel(client, entry):
     # 上次有失败的评论时只重试这些，已经生成的不再重复付费
     rows = [i for i in entry["probs"] if not entry["failed"] or i in entry["failed"]]
-    bar = st.progress(0.0, t("explaining_n", done=0, total=len(rows)))
-    reasons, errors = client.explain_many(
-        [(entry["texts"][i], entry["probs"][i]) for i in rows],
-        on_progress=lambda done, total: bar.progress(done / total, t("explaining_n", done=done, total=total)),
-    )
+    reasons, errors = client.explain_many([(entry["texts"][i], entry["probs"][i]) for i in rows],
+                                          progress_bar("explaining_n", len(rows)))
     if len(errors) == len(rows):
-        raise RuntimeError(errors[0])
-    entry["reasons"].update({i: reason for i, reason in zip(rows, reasons) if reason})
-    entry["failed"] = {rows[k]: message for k, message in errors.items()}
+        raise errors[0]
+    if not entry["failed"]:
+        entry["reasons"] = {}   # 全部重新生成时，去掉原来的依据和翻译
+    entry["reasons"].setdefault(state.ui_language, {}).update({i: reason for i, reason in zip(rows, reasons) if reason})
+    entry["failed"] = {rows[k]: error for k, error in errors.items()}
 
 
 # ---------------------------------------------------------------- 输入区
@@ -266,7 +363,7 @@ def show_composer(docked):
         with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
             mode = st.segmented_control(t("input_mode"), ["text", "excel"], format_func=lambda m: t(f"mode_{m}"),
                                         default="text", key="mode", required=True, label_visibility="collapsed")
-            actions = st.container(horizontal=True, width="content")   # 右下角放按钮
+            actions = st.container(key="actions", horizontal=True, width="content")   # 右下角放按钮
         with body:
             if mode == "text":
                 st.text_area(t("review"), key="review_text", height=68 if docked else 110, label_visibility="collapsed",
@@ -278,12 +375,13 @@ def show_composer(docked):
                                         label_visibility="collapsed" if state.get(key) else "visible")   # 选好文件后省出一行
                 if file:
                     show_excel_options(file, actions)
-                elif not docked:
-                    template = to_excel_bytes(pd.DataFrame({t("review"): list(EXAMPLES.values())}))
-                    actions.download_button(t("template"), template, t("template_file"), type="tertiary",
-                                            icon=":material/table:", on_click="ignore")
+                else:
+                    actions.download_button(t("template"), TEMPLATE.read_bytes(), t("template_file"), key="template",
+                                            icon=":material/download:", on_click="ignore")
             if state.error:
                 st.error(state.error)
+        if docked:
+            actions.button(t("start_over"), key="start_over", on_click=start_over)
 
 
 def show_excel_options(file, actions):
@@ -314,8 +412,6 @@ with st.container(key="topbar", horizontal=True, horizontal_alignment="distribut
         language_picker()
         with st.popover(t("menu"), type="tertiary", icon=":material/menu:"):
             about = st.container()   # 模型加载完再填写
-            if state.history:
-                st.button(t("clear_history"), key="clear", icon=":material/delete:", width="stretch", on_click=state.history.clear)
             st.button(t("log_out"), key="log_out", icon=":material/logout:", width="stretch", on_click=log_out)
 
 if not (MODEL_DIR / "finetuned_weights.safetensors").exists():
@@ -347,13 +443,19 @@ for index, entry in enumerate(state.history):
 if state.pending:
     job, state.pending = state.pending, None
     show_entry(job, len(state.history))
+    scroll_to_latest()
     state.history.append(detect_text(job) if job["kind"] == "text" else detect_excel(job))
+    state.has_new = True
     st.rerun()
 
 if state.history:
     show_llm_panel(state.history[-1])
     with st.bottom:   # 有记录后，输入区固定在页面底部
         show_composer(docked=True)
+    if state.has_new:
+        scroll_to_latest()
+        state.has_new = False
+    translate_reasons()   # 放在最后，页面先换成新语言，再等待翻译
 else:
     show_home()
     show_composer(docked=False)

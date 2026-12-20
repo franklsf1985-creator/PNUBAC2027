@@ -6,7 +6,7 @@ from i18n import translate
 
 LANG_NAMES = {"zh": "中文", "en": "英文", "ko": "韩文"}
 # 每条评论的长度上限：中文按字、英文按单词、韩文按字
-LIMITS = {"zh": 300, "en": 200, "ko": 500}
+LIMITS = {"zh": 400, "en": 300, "ko": 600}
 SUPPORTED = "中文、英文或韩文"
 
 _HANGUL = re.compile(r"[\uac00-\ud7a3\u3131-\u318e]")
