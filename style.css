@@ -104,6 +104,12 @@
 .verdict-note { margin-top: 0.4rem; color: var(--muted); font-size: 0.85rem; text-wrap: pretty; }
 [data-testid="stApp"] [class*="st-key-result_"] hr { margin: 0.3rem 0; }   /* 判断依据上方的分隔线 */
 
+/* 大模型的判断依据：标题在左边，后台的进度在右边 */
+.reason-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.1rem 1rem; color: var(--ink); }
+.working { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.85rem; }
+.working::before { content: ""; flex: none; width: 13px; height: 13px; border: 2px solid var(--line); border-top-color: var(--brand); border-radius: 50%; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+
 /* Excel 结果的统计数字 */
 .stats { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr 1fr; gap: 0.6rem; }   /* 第二格的名称最长，留得宽一些 */
 .stats div { display: flex; flex-direction: column; justify-content: space-between; border: 1px solid var(--line); border-radius: 12px; padding: 0.5rem 0.9rem; }

@@ -4,10 +4,10 @@
 
 This web app estimates how likely it is that a product review in English, Chinese or Korean was written by AI. The model was fine-tuned from [Laya multilingual](https://huggingface.co/convaiinnovations/laya-multilingual).
 
-- **Interface language**: English (default), Chinese or Korean. Switch it on the login page or at the top right. Reasons from the large language model are written in the selected language, and quotes from the review stay in their original language. If you switch languages later, existing reasons are translated with the same API key.
+- **Interface language**: English (default), Chinese or Korean. Switch it on the login page or at the top right. Reasons from the large language model follow the selected language, and quotes from the review stay in their original language.
 - **Check one review**: enter a review and click "Check" to see the AI probability and the result. A probability of 50% or higher counts as AI-generated or AI-assisted. To change this cutoff, edit `cutoff` in `model/meta.json`. No retraining is needed.
 - **Check many reviews**: fill in the Excel template from the app or use your own `.xlsx` file (one review per row, up to 100 reviews). Upload it, then download it with the results added.
-- **Reasons (optional)**: after a check, choose ChatGPT, Claude, Gemini, Kimi, Qwen or DeepSeek and enter your own API key. The model then explains the result. For an Excel file, the reasons are written into the file.
+- **Reasons (optional)**: after a check, choose ChatGPT, Claude, Gemini, Kimi, Qwen or DeepSeek and enter your own API key. The model then explains the result. The reasons are prepared in all three languages at once, so you can switch languages without waiting. For an Excel file, they are written into the file.
 - **Start over**: the red button clears all results and returns to the first page. Download the results you need before you click it.
 
 Limit per review: 300 words in English, 400 characters in Chinese or 600 characters in Korean. Punctuation and spaces are not counted.
