@@ -1,64 +1,70 @@
-# AI 评论检测
+**English** | [한국어](README.ko.md) | [中文](README.zh.md)
 
-判断一条中文、英文或韩文商品评论由 AI 生成的概率。模型是在 [Laya 多语言版](https://huggingface.co/convaiinnovations/laya-multilingual) 上微调得到的。
+# AI Review Detector
 
-- **界面语言**：英语（默认）、中文、韩语，在登录页或右上角切换。大模型的判断依据也使用所选语言，引用的评论保留原文。
-- **单条检测**：输入评论，点击“确定”（Check），显示 AI 生成概率和结论。概率达到判断标准（cutoff）才算疑似 AI 生成；这个标准在训练时选定，优先保证真人评论不被误判。
-- **批量检测**：上传 `.xlsx`（每行一条评论，最多 100 条），下载带检测结果的 Excel。
-- **判断依据（可选）**：检测完成后，可以选择 ChatGPT、Claude、Gemini、Kimi、Qwen 或 DeepSeek，输入自己的 API Key，由大模型说明依据。批量检测时依据会写进 Excel。
+This web app estimates how likely it is that a product review in English, Chinese or Korean was written by AI. The model was fine-tuned from [Laya multilingual](https://huggingface.co/convaiinnovations/laya-multilingual).
 
-单条评论上限：中文 300 字、英文 200 个单词、韩文 500 字（不计标点和空格）。
+- **Interface language**: English (default), Chinese or Korean. Switch it on the login page or at the top right. Reasons from the large language model are written in the selected language, and quotes from the review stay in their original language.
+- **Check one review**: enter a review and click "Check" to see the AI probability and the result. A probability of 50% or higher counts as likely AI-generated. To change this cutoff, edit `cutoff` in `model/meta.json`. No retraining is needed.
+- **Check many reviews**: upload an `.xlsx` file (one review per row, up to 100 reviews) and download it with the results added.
+- **Reasons (optional)**: after a check, choose ChatGPT, Claude, Gemini, Kimi, Qwen or DeepSeek and enter your own API key. The model then explains the result. For an Excel file, the reasons are written into the file.
 
-## 本地运行
+Limit per review: 200 words in English, 300 characters in Chinese or 500 characters in Korean. Punctuation and spaces are not counted.
 
-需要 Python 3.12 或更新的版本。
+## Run it on your computer
+
+You need Python 3.12 or newer.
 
 ```
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-打开网页后先登录，账户是 `admin`。密码不在代码里：本地运行时，把 `.streamlit/secrets.example.toml` 复制为 `.streamlit/secrets.toml` 并填写密码；部署到 Streamlit 时，把同样的内容填进 Advanced settings 的 Secrets。
+When the page opens, log in with the account `admin`. The password is not in the code. On your own computer, copy `.streamlit/secrets.example.toml` to `.streamlit/secrets.toml` and enter a password there. When you deploy to Streamlit, paste the same content into Secrets under Advanced settings.
 
-`requirements.txt` 会按电脑系统选择 PyTorch：Windows 和 Mac 安装普通版，Linux（包括 Streamlit 云端）安装体积小得多的 CPU 版，支持 Python 3.12 到 3.14。
+`requirements.txt` installs the right PyTorch for each system: the standard version on Windows and Mac, and a much smaller CPU version on Linux, including Streamlit's cloud. Python 3.12 to 3.14 are supported.
 
-## 文件
+## Files
 
-| 文件 | 作用 |
+| File | Purpose |
 |---|---|
-| `app.py` | 网页界面 |
-| `style.css`、`.streamlit/config.toml` | 网页样式和颜色 |
-| `login.py` | 登录页、切换界面语言 |
-| `i18n.py` | 网页上的所有文字：英语、中文、韩语 |
-| `detector.py` | 加载 Laya 和微调权重，计算概率；说明了我们对 Laya 结构的改动 |
-| `llm_explain.py` | 调用大模型说明依据；默认模型名在这里修改 |
-| `excel_io.py` | 读写 Excel |
-| `text_rules.py` | 判断语言、检查长度，以及结果有没有把握 |
-| `model/` | 微调后的权重和设置，由训练 notebook 生成 |
+| `app.py` | The web page |
+| `style.css`, `.streamlit/config.toml` | Page style and colors |
+| `login.py` | Login page and language switch |
+| `i18n.py` | All interface text in English, Chinese and Korean |
+| `detector.py` | Loads Laya and the fine-tuned weights, calculates the probability, and explains our changes to Laya |
+| `llm_explain.py` | Asks a large language model for reasons. The default model names are set here |
+| `excel_io.py` | Reads and writes Excel files |
+| `text_rules.py` | Detects the language, checks the length, and decides whether a result is uncertain |
+| `model/` | The fine-tuned weights and settings, created by the training notebook |
 
-## 训练数据
+## Training data
 
-| 语言 | 真人评论来源 | AI 评论 |
+| Language | Human reviews from | AI reviews |
 |---|---|---|
-| 英文 | 亚马逊 | 由真人评论改写 |
-| 中文 | 京东 | 由真人评论改写 |
-| 韩文 | Coupang（选出约 2000 条） | 由 Claude 根据这些评论逐条改写 |
+| English | Amazon | Human reviews rewritten by AI |
+| Chinese | JD.com | Human reviews rewritten by AI |
+| Korean | Coupang (about 2,000 selected) | The same reviews, rewritten one by one by Claude |
 
-少于 20 个字（英文 20 个单词）的评论没有用于训练，检测这样的短评论时结果不太可靠。评论数据不包含在这个仓库里。
+We also added 605 AI reviews that Claude wrote from scratch (385 Chinese, 160 Korean, 60 English). They were used only for training.
 
-## 测试结果
+Reviews shorter than 20 characters (20 words in English) were not used for training, so results for such short reviews are less reliable. The review data is not included in this repository.
 
-用 3,552 条没有参与训练的评论检验，判断标准（cutoff）为 **79%**：
+## Test results
 
-| 评论 | 条数 | 真人评论识别率 | AI 评论识别率 | 总准确率 |
-|---|---|---|---|---|
-| **全部** | 3,552 | **96.3%** | **90.0%** | **93.2%** |
-| 英文 | 1,634 | 97.2% | 89.8% | 93.5% |
-| 中文 | 1,318 | 94.5% | 86.5% | 90.5% |
-| 韩文 | 600 | 98.0% | 98.0% | 98.0% |
+The model was tested on 3,552 reviews that were not used for training. A probability of **50%** or higher (the cutoff) counted as AI-generated:
 
-## 说明
+| Reviews | Number | Human-written reviews recognized | AI-generated reviews recognized | Overall accuracy |
+| --- | --- | --- | --- | --- |
+| **All** | 3,552 | **92.6%** | **94.0%** | **93.3%** |
+| English | 1,634 | 94.4% | 94.4% | 94.4% |
+| Chinese | 1,318 | 88.6% | 91.2% | 89.9% |
+| Korean | 600 | 96.7% | 99.3% | 98.0% |
 
-测试用的 AI 评论都是照着真人评论改写的。AI 从零开始写的评论更难识别，中文尤其明显：在一次小检验中（由 Claude 和 Kimi 写，共 96 条），英文 18 条全部识别出来，韩文 18 条识别出 13 条，中文 60 条只识别出 23 条。
+## Notes
 
-检测结果是模型的推测，不能当作评论真伪的证据。大模型给出的依据是根据概率和原文事后归纳的，不是 Laya 内部的计算过程。API Key 只在网页打开期间使用，不会保存。
+- All AI reviews in this test were rewritten from human reviews. We also checked 96 reviews that AI wrote from scratch (46 by Claude, 50 by Kimi), and the model recognized 89 of them: 18 of 18 in English, 18 of 18 in Korean and 53 of 60 in Chinese. We looked at these results when choosing the cutoff, so real-world performance may be slightly lower.
+- Human reviews can be misjudged too. In the test, about 7 of every 100 human reviews were taken for AI, and about 11 of every 100 for Chinese.
+- Results are estimates made by a model. They do not prove whether a review is genuine.
+- The large language model writes its reasons afterwards, based on the probability and the review text. They do not show how Laya calculated the result.
+- API keys are used only while the page is open and are not saved.

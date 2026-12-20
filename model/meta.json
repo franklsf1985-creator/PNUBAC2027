@@ -6,17 +6,17 @@
   "layers": 12,
   "question_tokens": 22,
   "min_length": 20,
-  "train_size": 17758,
+  "train_size": 18363,
   "test_size": 3552,
   "is_demo": false,
-  "cutoff": 0.79,
-  "test_accuracy": 0.9315878378378378,
-  "human_accuracy": 0.9634009009009009,
-  "ai_accuracy": 0.8997747747747747,
+  "cutoff": 0.5,
+  "test_accuracy": 0.933277027027027,
+  "human_accuracy": 0.9262387387387387,
+  "ai_accuracy": 0.9403153153153153,
   "by_language": {
     "en": [
       1634,
-      0.9351285189718482
+      0.9436964504283966
     ],
     "ko": [
       600,
@@ -24,7 +24,7 @@
     ],
     "zh": [
       1318,
-      0.9051593323216995
+      0.8990895295902883
     ]
   }
 }
