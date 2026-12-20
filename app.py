@@ -2,6 +2,7 @@
 
 网页上显示的文字都在 i18n.py 里，t("名称") 会取出当前界面语言的版本。
 """
+import traceback
 from pathlib import Path
 
 import pandas as pd
@@ -322,7 +323,12 @@ if not (MODEL_DIR / "finetuned_weights.safetensors").exists():
     st.stop()
 
 with st.spinner(t("loading_model")):
-    meta = load_detector().meta
+    try:
+        meta = load_detector().meta
+    except Exception as error:   # 多半是下载模型时网络中断，刷新网页会重新下载
+        traceback.print_exc()    # 完整的错误写进日志，在 Streamlit 的 Manage app 里可以看到
+        st.error(t("load_failed", why=f"{type(error).__name__}: {error}"[:200]))
+        st.stop()
 with about:
     st.markdown(f"**{t('about_model')}**")
     st.markdown(t("about_train", n=meta["train_size"]) + "\n\n"

@@ -14,9 +14,17 @@ TEXT = {
     "password": ("Password", "密码", "비밀번호"),
     "log_in": ("Log in", "登录", "로그인"),
     "login_failed": ("Incorrect account or password.", "账户或密码不正确。", "계정 또는 비밀번호가 올바르지 않습니다."),
-    "no_password": ("No login password has been set yet. Add it to secrets.toml, or to Secrets on Streamlit.",
-                    "还没有设置登录密码。请在 secrets.toml 或 Streamlit 的 Secrets 里填写。",
-                    "로그인 비밀번호가 아직 설정되지 않았습니다. secrets.toml 또는 Streamlit의 Secrets에 입력해 주세요."),
+    "no_password": ("The login password has not been set yet.", "还没有设置登录密码。", "로그인 비밀번호가 아직 설정되지 않았습니다."),
+    "set_password": ("**On Streamlit**: click **Manage app** at the bottom right, then **⋮ → Settings → Secrets**. "
+                     "Paste the two lines below, type your own password between the quotes, and click **Save**.\n\n"
+                     "**On your own computer**: save the same two lines as `.streamlit/secrets.toml`.",
+                     "**在 Streamlit 上**：点击右下角的 **Manage app**，再依次点击 **⋮ → Settings → Secrets**。"
+                     "粘贴下面两行，把引号里的文字换成自己的密码，然后点击 **Save**。\n\n"
+                     "**在自己的电脑上**：把同样的两行保存为 `.streamlit/secrets.toml`。",
+                     "**Streamlit에서**: 오른쪽 아래의 **Manage app**을 누른 다음 **⋮ → Settings → Secrets**로 이동합니다. "
+                     "아래 두 줄을 붙여 넣고 따옴표 안의 글자를 사용할 비밀번호로 바꾼 뒤 **Save**를 누르세요.\n\n"
+                     "**내 컴퓨터에서**: 같은 두 줄을 `.streamlit/secrets.toml` 파일로 저장하세요."),
+    "your_password": ("your password", "自己的密码", "사용할 비밀번호"),
 
     # ------------------------------------------------ 顶栏
     "menu": ("Menu", "菜单", "메뉴"),
@@ -89,6 +97,9 @@ TEXT = {
     "loading_model": ("Loading the Laya model. The first time, this downloads about 650 MB and takes a few minutes…",
                       "正在加载 Laya 模型，第一次打开需要下载约 650 MB，请稍等几分钟……",
                       "Laya 모델을 불러오는 중입니다. 처음에는 약 650MB를 내려받으므로 몇 분 정도 걸립니다…"),
+    "load_failed": ("The model could not be loaded. Wait a minute, then refresh the page. ({why})",
+                    "模型没有加载成功，请过一分钟再刷新网页。（{why}）",
+                    "모델을 불러오지 못했습니다. 1분 정도 기다린 뒤 페이지를 새로 고쳐 주세요. ({why})"),
     "checking": ("Checking…", "正在检测……", "확인하는 중…"),
     "checking_n": ("Checking: {done} of {total}", "正在检测：{done} / {total}", "확인하는 중: {done} / {total}"),
     "no_model": ("No trained model was found. Run train_laya.ipynb first; it saves the model to streamlit_app/model.",
